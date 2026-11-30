@@ -102,30 +102,43 @@ describe('team stats sheet', () => {
     vi.mocked(getTeamStats).mockResolvedValue(data)
   })
 
-  it('opens sorted by net rating and toggles any stat column', async () => {
+  it('opens the ratings table sorted by net rating and toggles columns', async () => {
     render(<TeamStatsBoard data={data} />)
 
+    expect(screen.getByRole('tab', {name: 'Ratings'})).toHaveAttribute('aria-selected', 'true')
     const table = screen.getByRole('table', {name: 'Team season statistics'})
     expect(within(table).getByRole('columnheader', {name: 'NET'})).toHaveAttribute('aria-sort', 'descending')
+    expect(within(table).queryByRole('columnheader', {name: 'FG%'})).not.toBeInTheDocument()
     expect(teamOrder()).toEqual(['Boston Celtics', 'Denver Nuggets'])
-    expect(within(table).getByRole('cell', {name: '49.6%'})).toBeInTheDocument()
-    expect(screen.getByRole('link', {name: 'Denver Nuggets'})).toHaveAttribute('href', '/teams/7')
+    expect(within(table).getByRole('link', {name: 'Denver Nuggets'})).toHaveAttribute('href', '/teams/7')
 
-    await userEvent.click(screen.getByRole('button', {name: 'NET'}))
+    await userEvent.click(within(table).getByRole('button', {name: 'NET'}))
     expect(teamOrder()).toEqual(['Denver Nuggets', 'Boston Celtics'])
 
-    await userEvent.click(screen.getByRole('button', {name: 'TOPG'}))
+    await userEvent.click(within(table).getByRole('button', {name: 'TOPG'}))
     expect(within(table).getByRole('columnheader', {name: 'TOPG'})).toHaveAttribute('aria-sort', 'descending')
     expect(teamOrder()).toEqual(['Denver Nuggets', 'Boston Celtics'])
 
-    await userEvent.click(screen.getByRole('button', {name: 'TOPG'}))
+    await userEvent.click(within(table).getByRole('button', {name: 'TOPG'}))
     expect(teamOrder()).toEqual(['Boston Celtics', 'Denver Nuggets'])
 
-    await userEvent.click(screen.getByRole('button', {name: 'FG%'}))
+    await userEvent.click(within(table).getByRole('button', {name: 'Team'}))
+    expect(teamOrder()).toEqual(['Boston Celtics', 'Denver Nuggets'])
+  })
+
+  it('shows offense stats and sorts that group after leaving ratings', async () => {
+    render(<TeamStatsBoard data={data} />)
+
+    await userEvent.click(screen.getByRole('tab', {name: 'Offense'}))
+
+    const table = screen.getByRole('table', {name: 'Team season statistics'})
+    expect(within(table).getByRole('columnheader', {name: 'FG%'})).toBeInTheDocument()
+    expect(within(table).queryByRole('columnheader', {name: 'NET'})).not.toBeInTheDocument()
+    expect(within(table).getByRole('cell', {name: '49.6%'})).toBeInTheDocument()
+    expect(within(table).getByRole('columnheader', {name: 'FGM'})).toHaveAttribute('aria-sort', 'descending')
+
+    await userEvent.click(within(table).getByRole('button', {name: 'FG%'}))
     expect(teamOrder()).toEqual(['Denver Nuggets', 'Boston Celtics'])
-
-    await userEvent.click(screen.getByRole('button', {name: 'Team'}))
-    expect(teamOrder()).toEqual(['Boston Celtics', 'Denver Nuggets'])
   })
 
   it('shows an empty state when the season has no teams', () => {
