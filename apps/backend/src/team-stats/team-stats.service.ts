@@ -11,6 +11,9 @@ import { isUnstartedCurrentSeason } from '../espn/season-year';
 import { parseLeagueByTeam } from './team-stats.parser';
 import { TeamStatRow, TeamStatsResponse } from './team-stats.types';
 
+/** Recheck soon after the postseason sheet is published. */
+const EMPTY_CURRENT_PLAYOFF_TTL_MS = 5 * 60 * 1000;
+
 @Injectable()
 export class TeamStatsService {
   private readonly logger = new Logger(TeamStatsService.name);
@@ -63,11 +66,13 @@ export class TeamStatsService {
       const teams = parseLeagueByTeam(
         await this.espn.getLeagueByTeam(season, seasonType),
       );
-      this.cache.set(
-        key,
-        teams,
-        this.espn.seasonStatsTtl(season, currentSeason),
-      );
+      const ttl =
+        teams.length === 0 &&
+        seasonType === 'playoffs' &&
+        season === currentSeason
+          ? EMPTY_CURRENT_PLAYOFF_TTL_MS
+          : this.espn.seasonStatsTtl(season, currentSeason);
+      this.cache.set(key, teams, ttl);
       return teams;
     } catch (error) {
       const stale = this.cache.getStale<TeamStatRow[]>(key);

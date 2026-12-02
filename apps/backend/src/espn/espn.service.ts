@@ -3,7 +3,10 @@ import { ConfigService } from '@nestjs/config';
 import axios, { AxiosInstance } from 'axios';
 import { CacheService } from '../cache/cache.service';
 import { CircuitBreaker, CircuitOpenError } from '../common/circuit-breaker';
-import { isRetryableUpstreamError } from '../common/upstream-errors';
+import {
+  isRetryableUpstreamError,
+  isUpstreamMissing,
+} from '../common/upstream-errors';
 import {
   EspnByAthleteResponse,
   EspnByTeamResponse,
@@ -690,11 +693,16 @@ export class EspnService {
         this.logger.log(
           `ESPN fetch: ${url}?season=${season}&seasontype=${seasontype}`,
         );
-        const { data } = await this.http.get<EspnByTeamResponse>(url, {
-          params: { season, seasontype, limit: 50 },
-          timeout: 20_000,
-        });
-        return data;
+        try {
+          const { data } = await this.http.get<EspnByTeamResponse>(url, {
+            params: { season, seasontype, limit: 50 },
+            timeout: 20_000,
+          });
+          return data;
+        } catch (error) {
+          if (isUpstreamMissing(error)) return { teams: [] };
+          throw error;
+        }
       },
       false,
     );
