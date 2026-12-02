@@ -1,13 +1,21 @@
 import { NotFoundException } from '@nestjs/common';
 import { AxiosError, AxiosHeaders } from 'axios';
-import { isUpstreamNotFound, rethrowAsNotFound } from './upstream-errors';
+import {
+  isRetryableUpstreamError,
+  isUpstreamMissing,
+  isUpstreamNotFound,
+  rethrowAsNotFound,
+} from './upstream-errors';
 
-function axiosErrorWithStatus(status: number): AxiosError {
+function axiosErrorWithStatus(
+  status: number,
+  data: unknown = null,
+): AxiosError {
   const error = new AxiosError('upstream failed');
   error.response = {
     status,
     statusText: '',
-    data: null,
+    data,
     headers: new AxiosHeaders(),
     config: { headers: new AxiosHeaders() },
   };
@@ -30,5 +38,17 @@ describe('upstream error mapping', () => {
   it('rethrows every other failure untouched', () => {
     const error = axiosErrorWithStatus(500);
     expect(() => rethrowAsNotFound('Team 999 not found')(error)).toThrow(error);
+  });
+
+  it('treats an ESPN 2404 payload as a missing sheet and does not retry it', () => {
+    const missing = axiosErrorWithStatus(500, {
+      code: 2404,
+      detail: 'http error: not found',
+    });
+    expect(isUpstreamMissing(missing)).toBe(true);
+    expect(isUpstreamMissing(axiosErrorWithStatus(404))).toBe(true);
+    expect(isRetryableUpstreamError(missing)).toBe(false);
+    expect(isUpstreamNotFound(missing)).toBe(false);
+    expect(isRetryableUpstreamError(axiosErrorWithStatus(500))).toBe(true);
   });
 });

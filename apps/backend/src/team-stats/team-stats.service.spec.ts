@@ -82,6 +82,33 @@ describe('TeamStatsService', () => {
     expect(set).toHaveBeenCalledWith(key, parseLeagueByTeam(feed()), 1_800_000);
   });
 
+  it('caches an empty current-season playoff sheet for 5 minutes', async () => {
+    espn.getLeagueByTeam.mockResolvedValue({ teams: [] });
+    const set = jest.spyOn(cache, 'set');
+    const result = await service.findAll({
+      season: 2027,
+      seasonType: 'playoffs',
+    });
+    expect(result.teams).toEqual([]);
+    expect(result.seasonType).toBe('playoffs');
+    expect(set).toHaveBeenCalledWith(
+      'team-stats:rows:2027:playoffs',
+      [],
+      5 * 60 * 1000,
+    );
+  });
+
+  it('keeps the normal ttl for an empty past playoff sheet', async () => {
+    espn.getLeagueByTeam.mockResolvedValue({ teams: [] });
+    const set = jest.spyOn(cache, 'set');
+    await service.findAll({ season: 2025, seasonType: 'playoffs' });
+    expect(set).toHaveBeenCalledWith(
+      'team-stats:rows:2025:playoffs',
+      [],
+      1_800_000,
+    );
+  });
+
   it('requests the asked season and season type', async () => {
     espn.seasonStatsTtl.mockReturnValue(86_400_000);
     await service.findAll({ season: 2025, seasonType: 'playoffs' });

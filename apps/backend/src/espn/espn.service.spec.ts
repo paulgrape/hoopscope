@@ -113,6 +113,31 @@ describe('EspnService resilience', () => {
     expect(httpGet).toHaveBeenCalledTimes(2);
   });
 
+  it('treats a missing playoff sheet as an empty feed after one request', async () => {
+    httpGet.mockRejectedValue(
+      Object.assign(new Error('HTTP 500'), {
+        isAxiosError: true,
+        response: {
+          status: 500,
+          data: { code: 2404, detail: 'http error: not found' },
+          headers: {},
+        },
+      }),
+    );
+
+    await expect(service.getLeagueByTeam(2027, 'playoffs')).resolves.toEqual({
+      teams: [],
+    });
+    expect(httpGet).toHaveBeenCalledTimes(1);
+    expect(httpGet).toHaveBeenCalledWith(
+      expect.stringContaining('/statistics/byteam'),
+      {
+        params: { season: 2027, seasontype: 3, limit: 50 },
+        timeout: 20_000,
+      },
+    );
+  });
+
   it('filters every fallback page before returning historical roster candidates', async () => {
     httpGet.mockImplementation(
       (url: string, options?: { params?: { page?: number } }) => {
