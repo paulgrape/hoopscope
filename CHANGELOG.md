@@ -19,6 +19,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- Forced `ws` to 8.23.1 and refreshed `engine.io` to 6.6.13 and
+  `socket.io-adapter` to 2.5.9. `engine.io-client` 6.6.7 still depends on
+  `ws` ~8.21.0, which is affected by
+  [GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)
+  (memory exhaustion via unbounded pong responses). `engine.io` before 6.6.12
+  is affected by
+  [GHSA-v775-f652-7rv6](https://github.com/advisories/GHSA-v775-f652-7rv6)
+  (denial of service on an unhandled upgrade error)
 - Forced `shell-quote` to 1.12.0. `concurrently` 10.0.5 still depends on 1.9.0,
   which is affected by [GHSA-pqg4-j6r4-53mv](https://github.com/advisories/GHSA-pqg4-j6r4-53mv)
   (`quote()` command injection)
