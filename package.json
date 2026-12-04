@@ -28,11 +28,11 @@
     "concurrently": "^10.0.7"
   },
   "devDependencies": {
-    "@commitlint/cli": "^21.2.4",
+    "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.2.0",
     "audit-ci": "7.1.0",
     "husky": "^9.1.7",
-    "lint-staged": "^17.6.2"
+    "lint-staged": "^17.6.3"
   },
   "overrides": {
     "shell-quote": "1.12.0"
