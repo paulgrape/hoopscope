@@ -299,7 +299,7 @@ function groupRows<Row extends PlayerStatsRow>(
   if (!groups || groups.length === 0) return [{id: 'all', label: null, rows}]
 
   const used = new Set<string>()
-  const sections = groups
+  const sections: Array<{id: string; label: string | null; rows: Row[]}> = groups
     .map(group => {
       const sectionRows = rows.filter(row => row.group === group.id)
       for (const row of sectionRows) used.add(row.id)
