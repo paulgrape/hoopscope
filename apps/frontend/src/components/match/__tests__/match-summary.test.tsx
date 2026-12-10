@@ -240,24 +240,27 @@ describe('MatchSummary', () => {
     expect(within(boxScore).getByRole('link', {name: /J\. Tatum/})).toHaveAttribute('href', '/players/100')
   })
 
-  it('groups the box score by starters and bench and expands a row for the remaining stats', async () => {
+  it('groups the box score by starters and bench and shows the full stat line', async () => {
     render(<MatchSummary initialSummary={makeSummary()} />)
 
     const boxScore = screen.getByRole('tabpanel')
     expect(within(boxScore).getByText('Starters')).toBeInTheDocument()
     expect(within(boxScore).getByText('Bench')).toBeInTheDocument()
 
-    const names = within(boxScore)
-      .getAllByRole('rowheader')
-      .map(cell => cell.textContent)
-    expect(names[0]).toContain('L. James')
-    expect(names[1]).toContain('A. Reaves')
+    const names = () =>
+      within(boxScore)
+        .getAllByRole('rowheader')
+        .map(cell => cell.textContent)
+    expect(names()[0]).toContain('L. James')
+    expect(names()[1]).toContain('A. Reaves')
+    expect(within(boxScore).getByText('9-18')).toBeInTheDocument()
+    expect(within(boxScore).queryByRole('button', {name: /more stats/i})).not.toBeInTheDocument()
 
-    const toggle = within(boxScore).getByRole('button', {name: /more stats for L\. James/i})
-    await userEvent.click(toggle)
+    await userEvent.click(within(boxScore).getByRole('button', {name: 'Sort by REB, descending'}))
 
-    expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    expect(within(boxScore).getAllByText('9-18')).toHaveLength(2)
+    expect(within(boxScore).queryByText('Starters')).not.toBeInTheDocument()
+    expect(names()[0]).toContain('A. Reaves')
+    expect(names()[1]).toContain('L. James')
   })
 
   it('renders team totals and leaders', () => {

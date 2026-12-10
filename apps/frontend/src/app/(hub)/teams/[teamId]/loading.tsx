@@ -1,7 +1,7 @@
 import {Skeleton} from '@/components/ui/skeleton'
 
-const TABLE_ROWS = 12
-const MOBILE_CARDS = 6
+const TABLE_ROWS = 8
+const STAT_COLUMNS = 8
 
 export default function TeamDetailsLoading() {
   return (
@@ -63,87 +63,36 @@ export default function TeamDetailsLoading() {
           <Skeleton className='h-9 w-full rounded-lg sm:w-44' />
         </div>
 
-        {/* Mobile: sort control + stat cards */}
-        <div className='mt-4 flex items-center gap-2 md:hidden'>
-          <Skeleton className='h-5 w-14 shrink-0' />
-          <Skeleton className='h-9 min-w-0 flex-1 rounded-lg' />
-          <Skeleton className='h-9 w-10 shrink-0 rounded-lg' />
-        </div>
-
-        <div className='mt-3 grid gap-3 md:hidden'>
-          {Array.from({length: MOBILE_CARDS}).map((_, i) => (
-            <div
-              key={i}
-              className='bg-background/40 border-border rounded-lg border p-3'
-            >
-              <div className='flex min-w-0 items-center gap-2 sm:gap-3'>
-                <Skeleton className='h-9 w-9 shrink-0 rounded-full sm:h-10 sm:w-10' />
-                <div className='flex min-w-0 flex-col gap-1'>
-                  <Skeleton className='h-4 w-32' />
-                  <Skeleton className='h-3 w-16' />
-                </div>
-              </div>
-              <div className='mt-3 grid grid-cols-3 gap-2'>
-                {Array.from({length: 3}).map((_, j) => (
-                  <Skeleton
-                    key={j}
-                    className='h-12 rounded-md'
-                  />
-                ))}
-              </div>
-              <div className='mt-3 grid grid-cols-4 gap-x-2 gap-y-2 sm:grid-cols-7'>
-                {Array.from({length: 6}).map((_, j) => (
-                  <Skeleton
-                    key={j}
-                    className='h-8'
-                  />
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* Desktop: stats table */}
-        <div className='mt-4 hidden overflow-x-auto md:block'>
-          <div className='w-full min-w-xl'>
-            <div className='border-border flex items-center gap-2 border-b px-2 py-2 sm:px-3'>
-              <Skeleton className='h-4 min-w-40 flex-1' />
-              {Array.from({length: 5}).map((_, i) => (
-                <Skeleton
-                  key={i}
-                  className='h-4 w-10'
-                />
-              ))}
-              <Skeleton className='hidden h-4 w-10 lg:block' />
-              <Skeleton className='hidden h-4 w-10 lg:block' />
-              <Skeleton className='hidden h-4 w-10 xl:block' />
-              <Skeleton className='hidden h-4 w-10 xl:block' />
-            </div>
-            {Array.from({length: TABLE_ROWS}).map((_, i) => (
-              <div
-                key={i}
-                className='border-border/70 flex items-center gap-2 border-b px-2 py-2.5 sm:px-3'
-              >
-                <div className='flex min-w-40 flex-1 items-center gap-2 sm:gap-3'>
-                  <Skeleton className='h-9 w-9 shrink-0 rounded-full sm:h-10 sm:w-10' />
-                  <div className='flex min-w-0 flex-col gap-1'>
-                    <Skeleton className='h-4 w-32' />
-                    <Skeleton className='h-3 w-16' />
-                  </div>
-                </div>
-                {Array.from({length: 5}).map((_, j) => (
-                  <Skeleton
-                    key={j}
-                    className='h-4 w-10'
-                  />
-                ))}
-                <Skeleton className='hidden h-4 w-10 lg:block' />
-                <Skeleton className='hidden h-4 w-10 lg:block' />
-                <Skeleton className='hidden h-4 w-10 xl:block' />
-                <Skeleton className='hidden h-4 w-10 xl:block' />
-              </div>
+        <div className='mt-4 overflow-hidden'>
+          <div className='border-border flex items-center gap-3 border-b px-3 py-2'>
+            <Skeleton className='h-4 w-36 shrink-0' />
+            {Array.from({length: STAT_COLUMNS}).map((_, index) => (
+              <Skeleton
+                key={index}
+                className='h-4 w-8 shrink-0'
+              />
             ))}
           </div>
+          {Array.from({length: TABLE_ROWS}).map((_, index) => (
+            <div
+              key={index}
+              className='border-border/70 flex items-center gap-3 border-b px-3 py-2.5'
+            >
+              <div className='flex w-36 shrink-0 items-center gap-2'>
+                <Skeleton className='size-9 shrink-0 rounded-full' />
+                <div className='flex min-w-0 flex-col gap-1'>
+                  <Skeleton className='h-4 w-20' />
+                  <Skeleton className='h-3 w-10' />
+                </div>
+              </div>
+              {Array.from({length: STAT_COLUMNS}).map((_, statIndex) => (
+                <Skeleton
+                  key={statIndex}
+                  className='h-4 w-8 shrink-0'
+                />
+              ))}
+            </div>
+          ))}
         </div>
       </section>
     </main>

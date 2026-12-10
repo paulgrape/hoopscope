@@ -1,34 +1,40 @@
 'use client'
 
+import {type PlayerStatsColumn, PlayerStatsTable} from '@/components/stats/player-stats-table'
 import {Button} from '@/components/ui/button'
 import {getPlayerHref} from '@/lib/players-api'
 import {type SeasonType, type TeamSeasonStatPlayer, type TeamSeasonStatsResponse} from '@/lib/teams-api'
-import {cn} from '@/lib/utils'
 import Image from 'next/image'
 import Link from 'next/link'
-import {useMemo, useState} from 'react'
+import {useState} from 'react'
 
-type SortColumn = keyof Pick<
+type StatId = keyof Pick<
   TeamSeasonStatPlayer,
-  'fullName' | 'gp' | 'min' | 'pts' | 'reb' | 'ast' | 'stl' | 'blk' | 'tov' | 'fgPct' | 'threePointPct' | 'freeThrowPct'
+  'gp' | 'min' | 'pts' | 'reb' | 'ast' | 'stl' | 'blk' | 'tov' | 'fgPct' | 'threePointPct' | 'freeThrowPct'
 >
 
-type SortDirection = 'asc' | 'desc'
+const DEFAULT_SORT = {columnId: 'pts', direction: 'desc' as const}
 
-const COLUMNS: Array<{key: SortColumn; label: string; numeric: boolean; className?: string}> = [
-  {key: 'fullName', label: 'Player', numeric: false},
-  {key: 'gp', label: 'GP', numeric: true},
-  {key: 'min', label: 'MIN', numeric: true},
-  {key: 'pts', label: 'PTS', numeric: true},
-  {key: 'reb', label: 'REB', numeric: true},
-  {key: 'ast', label: 'AST', numeric: true},
-  {key: 'stl', label: 'STL', numeric: true, className: 'hidden lg:table-cell'},
-  {key: 'blk', label: 'BLK', numeric: true, className: 'hidden lg:table-cell'},
-  {key: 'tov', label: 'TO', numeric: true, className: 'hidden xl:table-cell'},
-  {key: 'fgPct', label: 'FG%', numeric: true, className: 'hidden xl:table-cell'},
-  {key: 'threePointPct', label: '3P%', numeric: true, className: 'hidden xl:table-cell'},
-  {key: 'freeThrowPct', label: 'FT%', numeric: true, className: 'hidden xl:table-cell'}
+const STATS: Array<{id: StatId; label: string; format: (value: number) => string}> = [
+  {id: 'gp', label: 'GP', format: formatStat},
+  {id: 'min', label: 'MIN', format: formatStat},
+  {id: 'pts', label: 'PTS', format: formatStat},
+  {id: 'reb', label: 'REB', format: formatStat},
+  {id: 'ast', label: 'AST', format: formatStat},
+  {id: 'stl', label: 'STL', format: formatStat},
+  {id: 'blk', label: 'BLK', format: formatStat},
+  {id: 'tov', label: 'TO', format: formatStat},
+  {id: 'fgPct', label: 'FG%', format: formatPct},
+  {id: 'threePointPct', label: '3P%', format: formatPct},
+  {id: 'freeThrowPct', label: 'FT%', format: formatPct}
 ]
+
+const COLUMNS: PlayerStatsColumn<TeamSeasonStatPlayer>[] = STATS.map(stat => ({
+  id: stat.id,
+  label: stat.label,
+  getSortValue: player => player[stat.id],
+  render: player => stat.format(player[stat.id])
+}))
 
 type TeamSeasonStatsProps = {
   regularStats: TeamSeasonStatsResponse
@@ -38,42 +44,9 @@ type TeamSeasonStatsProps = {
 
 export function TeamSeasonStats({regularStats, playoffStats, teamId}: TeamSeasonStatsProps) {
   const [seasonType, setSeasonType] = useState<SeasonType>('regular')
-  const [sortColumn, setSortColumn] = useState<SortColumn>('pts')
-  const [sortDirection, setSortDirection] = useState<SortDirection>('desc')
 
   const showPlayoffs = playoffStats.participated || regularStats.seasonComplete
   const stats = seasonType === 'regular' || !showPlayoffs ? regularStats : playoffStats
-
-  const sortedPlayers = useMemo(() => {
-    const players = [...stats.players]
-    const column = COLUMNS.find(item => item.key === sortColumn)
-    if (!column) return players
-
-    players.sort((a, b) => {
-      if (!column.numeric) {
-        const comparison = a.fullName.localeCompare(b.fullName)
-        return sortDirection === 'asc' ? comparison : -comparison
-      }
-
-      const left = a[sortColumn] as number
-      const right = b[sortColumn] as number
-      const comparison = left - right
-      return sortDirection === 'asc' ? comparison : -comparison
-    })
-
-    return players
-  }, [stats.players, sortColumn, sortDirection])
-
-  function handleSort(column: SortColumn) {
-    if (sortColumn === column) {
-      setSortDirection(current => (current === 'asc' ? 'desc' : 'asc'))
-      return
-    }
-
-    setSortColumn(column)
-    setSortDirection(column === 'fullName' ? 'asc' : 'desc')
-  }
-
   const showEmptyPlayoffs = showPlayoffs && seasonType === 'playoffs' && !playoffStats.participated
   const showStats = !showEmptyPlayoffs
 
@@ -115,117 +88,20 @@ export function TeamSeasonStats({regularStats, playoffStats, teamId}: TeamSeason
       ) : null}
 
       {showStats ? (
-        <>
-          <div className='mt-4 flex items-center gap-2 md:hidden'>
-            <label
-              htmlFor='stats-sort'
-              className='text-muted-foreground shrink-0 text-sm'
-            >
-              Sort by
-            </label>
-            <select
-              id='stats-sort'
-              value={sortColumn}
-              onChange={event => handleSort(event.target.value as SortColumn)}
-              className='bg-background border-border text-foreground min-w-0 flex-1 rounded-lg border px-3 py-2 text-sm'
-            >
-              {COLUMNS.map(column => (
-                <option
-                  key={column.key}
-                  value={column.key}
-                >
-                  {column.label}
-                  {sortColumn === column.key ? (sortDirection === 'asc' ? ' ↑' : ' ↓') : ''}
-                </option>
-              ))}
-            </select>
-            <Button
-              type='button'
-              size='sm'
-              variant='outline'
-              className='shrink-0 px-2.5'
-              aria-label={`Sort ${sortDirection === 'asc' ? 'descending' : 'ascending'}`}
-              onClick={() => setSortDirection(current => (current === 'asc' ? 'desc' : 'asc'))}
-            >
-              {sortDirection === 'asc' ? '↑' : '↓'}
-            </Button>
-          </div>
-
-          <div className='mt-3 grid gap-3 md:hidden'>
-            {sortedPlayers.map(player => (
-              <PlayerStatCard
-                key={player.id}
-                player={player}
-                teamId={teamId}
-              />
-            ))}
-          </div>
-
-          <div className='mt-4 hidden overflow-x-auto md:block'>
-            <table className='w-full min-w-xl text-left text-sm'>
-              <thead className='text-muted-foreground border-b'>
-                <tr>
-                  {COLUMNS.map(column => (
-                    <th
-                      key={column.key}
-                      className={cn(
-                        'px-2 py-2 font-medium sm:px-3',
-                        column.key === 'fullName' ? 'min-w-40 text-left' : 'text-right',
-                        column.className
-                      )}
-                    >
-                      <button
-                        type='button'
-                        onClick={() => handleSort(column.key)}
-                        className={cn(
-                          'hover:text-foreground inline-flex items-center gap-1 transition-colors',
-                          column.key !== 'fullName' && 'w-full justify-end'
-                        )}
-                      >
-                        {column.label}
-                        {sortColumn === column.key ? (
-                          <span aria-hidden='true'>{sortDirection === 'asc' ? '↑' : '↓'}</span>
-                        ) : null}
-                      </button>
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {sortedPlayers.map(player => (
-                  <tr
-                    key={player.id}
-                    className='border-border/70 text-card-foreground border-b'
-                  >
-                    {COLUMNS.map(column => (
-                      <td
-                        key={column.key}
-                        className={cn(
-                          'px-2 py-2.5 sm:px-3',
-                          column.key === 'fullName' ? 'text-left' : 'text-right tabular-nums',
-                          column.className
-                        )}
-                      >
-                        {column.key === 'fullName' ? (
-                          <PlayerCell
-                            player={player}
-                            teamId={teamId}
-                          />
-                        ) : column.key === 'fgPct' ||
-                          column.key === 'threePointPct' ||
-                          column.key === 'freeThrowPct' ? (
-                          formatPct(player[column.key])
-                        ) : (
-                          formatStat(player[column.key] as number)
-                        )}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
+        <PlayerStatsTable
+          rows={stats.players}
+          columns={COLUMNS}
+          renderPlayer={player => (
+            <PlayerCell
+              player={player}
+              teamId={teamId}
+            />
+          )}
+          playerSortValue={player => player.fullName}
+          defaultSort={DEFAULT_SORT}
+          label='Season player statistics'
+          className='mt-4'
+        />
       ) : null}
     </section>
   )
@@ -262,93 +138,10 @@ function PlayerCell({player, teamId}: {player: TeamSeasonStatPlayer; teamId?: st
   return (
     <Link
       href={getPlayerHref(player.id, teamId)}
-      className='hover:text-foreground flex min-w-0 items-center gap-2 transition-colors sm:gap-3'
+      className='hover:text-foreground focus-visible:ring-ring/50 flex min-w-0 items-center gap-2 rounded-sm outline-none focus-visible:ring-3 sm:gap-3'
     >
       {content}
     </Link>
-  )
-}
-
-function PlayerStatCard({player, teamId}: {player: TeamSeasonStatPlayer; teamId?: string}) {
-  const header = (
-    <PlayerCell
-      player={player}
-      teamId={teamId}
-    />
-  )
-
-  return (
-    <article className='bg-background/40 border-border rounded-lg border p-3'>
-      {header}
-
-      <dl className='mt-3 grid grid-cols-3 gap-2'>
-        <StatHighlight
-          label='PTS'
-          value={formatStat(player.pts)}
-        />
-        <StatHighlight
-          label='REB'
-          value={formatStat(player.reb)}
-        />
-        <StatHighlight
-          label='AST'
-          value={formatStat(player.ast)}
-        />
-      </dl>
-
-      <dl className='text-muted-foreground mt-3 grid grid-cols-4 gap-x-2 gap-y-2 text-xs sm:grid-cols-9'>
-        <StatItem
-          label='GP'
-          value={formatStat(player.gp)}
-        />
-        <StatItem
-          label='MIN'
-          value={formatStat(player.min)}
-        />
-        <StatItem
-          label='STL'
-          value={formatStat(player.stl)}
-        />
-        <StatItem
-          label='BLK'
-          value={formatStat(player.blk)}
-        />
-        <StatItem
-          label='TO'
-          value={formatStat(player.tov)}
-        />
-        <StatItem
-          label='FG%'
-          value={formatPct(player.fgPct)}
-        />
-        <StatItem
-          label='3P%'
-          value={formatPct(player.threePointPct)}
-        />
-        <StatItem
-          label='FT%'
-          value={formatPct(player.freeThrowPct)}
-        />
-      </dl>
-    </article>
-  )
-}
-
-function StatHighlight({label, value}: {label: string; value: string}) {
-  return (
-    <div className='bg-muted/40 rounded-md px-2 py-1.5 text-center'>
-      <dt className='text-muted-foreground text-[10px] font-medium tracking-wide uppercase'>{label}</dt>
-      <dd className='text-card-foreground mt-0.5 text-base font-semibold tabular-nums'>{value}</dd>
-    </div>
-  )
-}
-
-function StatItem({label, value}: {label: string; value: string}) {
-  return (
-    <div className='text-center'>
-      <dt className='text-[10px] font-medium tracking-wide uppercase'>{label}</dt>
-      <dd className='text-card-foreground mt-0.5 font-medium tabular-nums'>{value}</dd>
-    </div>
   )
 }
 

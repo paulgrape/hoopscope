@@ -69,7 +69,7 @@ export function MatchSummary({initialSummary}: MatchSummaryProps) {
   }).format(new Date(summary.date))
 
   return (
-    <div className='flex flex-col [overflow-anchor:none] [&_*]:[overflow-anchor:none]'>
+    <div className='flex min-w-0 flex-col [overflow-anchor:none] [&_*]:[overflow-anchor:none]'>
       <p
         className='sr-only'
         aria-live='polite'
@@ -105,7 +105,7 @@ export function MatchSummary({initialSummary}: MatchSummaryProps) {
 
       <div className='mt-6 flex flex-col gap-6 sm:mt-8 sm:gap-8'>
         {(summary.awayPlayers.length > 0 || summary.homePlayers.length > 0) && (
-          <section className='flex flex-col gap-3'>
+          <section className='flex min-w-0 flex-col gap-3'>
             <h2 className='text-lg font-semibold'>Box score</h2>
             <BoxScoreTabs summary={summary} />
           </section>
@@ -264,7 +264,7 @@ function BoxScoreTabs({summary}: {summary: GameSummary}) {
   return (
     <Tabs
       defaultValue={defaultTab}
-      className='gap-3'
+      className='min-w-0 gap-3'
     >
       <TabsList className='w-full sm:w-fit'>
         <TabsTrigger
@@ -282,13 +282,19 @@ function BoxScoreTabs({summary}: {summary: GameSummary}) {
           {homeLabel}
         </TabsTrigger>
       </TabsList>
-      <TabsContent value='away'>
+      <TabsContent
+        value='away'
+        className='min-w-0'
+      >
         <BoxScoreTable
           team={summary.awayTeam}
           players={summary.awayPlayers}
         />
       </TabsContent>
-      <TabsContent value='home'>
+      <TabsContent
+        value='home'
+        className='min-w-0'
+      >
         <BoxScoreTable
           team={summary.homeTeam}
           players={summary.homePlayers}
