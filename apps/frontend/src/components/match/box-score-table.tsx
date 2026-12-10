@@ -1,9 +1,7 @@
 'use client'
 
-import {cn} from '@/lib/utils'
-import {ChevronDownIcon} from 'lucide-react'
+import {type PlayerStatsColumn, PlayerStatsTable} from '@/components/stats/player-stats-table'
 import Link from 'next/link'
-import {useState} from 'react'
 
 export type BoxScoreLine = {
   id: string
@@ -24,34 +22,12 @@ export type BoxScoreLine = {
   freeThrows: string | null
 }
 
-type StatColumn = {
-  label: string
-  value: (line: BoxScoreLine) => string | number
-  width: string
-}
+type BoxScoreRow = BoxScoreLine & {group: string | null}
 
-const COUNT_WIDTH = 'min-w-11 md:min-w-12'
-const SPLIT_WIDTH = 'min-w-14 md:min-w-16'
-
-const PRIMARY_COLUMNS: StatColumn[] = [
-  {label: 'REB', value: line => line.rebounds, width: COUNT_WIDTH},
-  {label: 'AST', value: line => line.assists, width: COUNT_WIDTH}
+const LINEUP_GROUPS = [
+  {id: 'starters', label: 'Starters'},
+  {id: 'bench', label: 'Bench'}
 ]
-
-const SPLIT_COLUMNS: StatColumn[] = [
-  {label: 'FG', value: line => line.fieldGoals ?? '—', width: SPLIT_WIDTH},
-  {label: '3PT', value: line => line.threePointers ?? '—', width: SPLIT_WIDTH},
-  {label: 'FT', value: line => line.freeThrows ?? '—', width: SPLIT_WIDTH}
-]
-
-const SECONDARY_COLUMNS: StatColumn[] = [
-  {label: 'STL', value: line => line.steals, width: COUNT_WIDTH},
-  {label: 'BLK', value: line => line.blocks, width: COUNT_WIDTH},
-  {label: 'TO', value: line => line.turnovers, width: COUNT_WIDTH},
-  {label: 'PF', value: line => line.fouls, width: COUNT_WIDTH}
-]
-
-const SECONDARY_CELL = 'hidden md:table-cell'
 
 type BoxScoreTableProps = {
   lines: BoxScoreLine[]
@@ -68,140 +44,80 @@ export function BoxScoreTable({
   showMinutes = true,
   showLineupGroups = false
 }: BoxScoreTableProps) {
-  const [expandedId, setExpandedId] = useState<string | null>(null)
-
   if (lines.length === 0) {
     return <p className='text-muted-foreground text-sm'>{emptyMessage}</p>
   }
 
-  const groups = showLineupGroups
-    ? [
-        {label: 'Starters', lines: lines.filter(line => line.starter)},
-        {label: 'Bench', lines: lines.filter(line => !line.starter)}
-      ].filter(group => group.lines.length > 0)
-    : [{label: null, lines}]
-
-  const columnCount =
-    1 + (showMinutes ? 1 : 0) + 1 + PRIMARY_COLUMNS.length + SPLIT_COLUMNS.length + SECONDARY_COLUMNS.length + 1
+  const rows: BoxScoreRow[] = lines.map(line => ({
+    ...line,
+    group: showLineupGroups ? (line.starter ? 'starters' : 'bench') : null
+  }))
 
   return (
-    <div className='border-border overflow-hidden rounded-xl border md:overflow-x-auto'>
-      <table className='w-full text-sm'>
-        {caption ? <caption className='bg-muted/40 px-3 py-2 text-left font-semibold'>{caption}</caption> : null}
-        <thead className='text-muted-foreground'>
-          <tr className={cn('border-border', caption && 'border-t')}>
-            <th
-              scope='col'
-              className='w-full px-3 py-2 text-left font-medium'
-            >
-              Player
-            </th>
-            {showMinutes ? (
-              <StatHeader
-                label='MIN'
-                className={COUNT_WIDTH}
-              />
-            ) : null}
-            <StatHeader
-              label='PTS'
-              className={cn('text-foreground', COUNT_WIDTH)}
-            />
-            {PRIMARY_COLUMNS.map(column => (
-              <StatHeader
-                key={column.label}
-                label={column.label}
-                className={column.width}
-              />
-            ))}
-            {[...SPLIT_COLUMNS, ...SECONDARY_COLUMNS].map(column => (
-              <StatHeader
-                key={column.label}
-                label={column.label}
-                className={cn(SECONDARY_CELL, column.width)}
-              />
-            ))}
-            <th
-              scope='col'
-              className='w-8 md:hidden'
-            >
-              <span className='sr-only'>More stats</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {groups.map(group => (
-            <BoxScoreGroup
-              key={group.label ?? 'all'}
-              label={group.label}
-              lines={group.lines}
-              columnCount={columnCount}
-              showMinutes={showMinutes}
-              expandedId={expandedId}
-              onToggle={id => setExpandedId(current => (current === id ? null : id))}
-            />
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <PlayerStatsTable
+      rows={rows}
+      columns={boxScoreColumns(showMinutes)}
+      groups={showLineupGroups ? LINEUP_GROUPS : undefined}
+      renderPlayer={line => <PlayerName line={line} />}
+      playerSortValue={line => line.name}
+      clearSort
+      caption={caption}
+      label={caption ? `${caption} player statistics` : 'Player statistics'}
+      className='border-border rounded-xl border'
+    />
   )
 }
 
-function BoxScoreGroup({
-  label,
-  lines,
-  columnCount,
-  showMinutes,
-  expandedId,
-  onToggle
-}: {
-  label: string | null
-  lines: BoxScoreLine[]
-  columnCount: number
-  showMinutes: boolean
-  expandedId: string | null
-  onToggle: (id: string) => void
-}) {
-  return (
-    <>
-      {label ? (
-        <tr className='bg-muted/20'>
-          <td
-            colSpan={columnCount}
-            className='text-muted-foreground px-3 py-1.5 text-xs font-medium tracking-wider uppercase'
-          >
-            {label}
-          </td>
-        </tr>
-      ) : null}
-      {lines.map(line => (
-        <BoxScoreRow
-          key={line.id}
-          line={line}
-          columnCount={columnCount}
-          showMinutes={showMinutes}
-          expanded={expandedId === line.id}
-          onToggle={onToggle}
-        />
-      ))}
-    </>
+function boxScoreColumns(showMinutes: boolean): PlayerStatsColumn<BoxScoreRow>[] {
+  const columns: PlayerStatsColumn<BoxScoreRow>[] = []
+  if (showMinutes) {
+    columns.push({
+      id: 'min',
+      label: 'MIN',
+      getSortValue: line => minutesSortValue(line.minutes),
+      render: line => line.minutes || '—'
+    })
+  }
+  columns.push(
+    countColumn('pts', 'PTS', line => line.points, 'text-foreground font-semibold'),
+    countColumn('reb', 'REB', line => line.rebounds),
+    countColumn('ast', 'AST', line => line.assists),
+    splitColumn('fg', 'FG', line => line.fieldGoals),
+    splitColumn('3pt', '3PT', line => line.threePointers),
+    splitColumn('ft', 'FT', line => line.freeThrows),
+    countColumn('stl', 'STL', line => line.steals),
+    countColumn('blk', 'BLK', line => line.blocks),
+    countColumn('to', 'TO', line => line.turnovers),
+    countColumn('pf', 'PF', line => line.fouls)
   )
+  return columns
 }
 
-function BoxScoreRow({
-  line,
-  columnCount,
-  showMinutes,
-  expanded,
-  onToggle
-}: {
-  line: BoxScoreLine
-  columnCount: number
-  showMinutes: boolean
-  expanded: boolean
-  onToggle: (id: string) => void
-}) {
-  const detailId = `box-score-detail-${line.id}`
+function countColumn(
+  id: string,
+  label: string,
+  value: (line: BoxScoreRow) => number,
+  cellClassName?: string
+): PlayerStatsColumn<BoxScoreRow> {
+  return {id, label, getSortValue: value, render: value, cellClassName}
+}
 
+function splitColumn(
+  id: string,
+  label: string,
+  value: (line: BoxScoreRow) => string | null
+): PlayerStatsColumn<BoxScoreRow> {
+  return {
+    id,
+    label,
+    headerClassName: 'min-w-14',
+    cellClassName: 'min-w-14',
+    getSortValue: line => shotSplitSortValue(value(line)),
+    render: line => value(line) || '—'
+  }
+}
+
+function PlayerName({line}: {line: BoxScoreLine}) {
   const name = (
     <span className='flex min-w-0 items-baseline gap-1.5'>
       <span className='truncate font-medium'>{line.name}</span>
@@ -209,105 +125,38 @@ function BoxScoreRow({
     </span>
   )
 
-  return (
-    <>
-      <tr className='border-border border-t'>
-        <th
-          scope='row'
-          className='max-w-0 px-3 py-2.5 text-left font-normal'
-        >
-          {line.href ? (
-            <Link
-              href={line.href}
-              className='flex min-w-0 hover:underline'
-            >
-              {name}
-            </Link>
-          ) : (
-            name
-          )}
-        </th>
-        {showMinutes ? <StatCell value={line.minutes || '—'} /> : null}
-        <StatCell
-          value={line.points}
-          className='text-foreground font-semibold'
-        />
-        {PRIMARY_COLUMNS.map(column => (
-          <StatCell
-            key={column.label}
-            value={column.value(line)}
-          />
-        ))}
-        {[...SPLIT_COLUMNS, ...SECONDARY_COLUMNS].map(column => (
-          <StatCell
-            key={column.label}
-            value={column.value(line)}
-            className={SECONDARY_CELL}
-          />
-        ))}
-        <td className='pr-1 md:hidden'>
-          <button
-            type='button'
-            aria-expanded={expanded}
-            aria-controls={detailId}
-            onClick={() => onToggle(line.id)}
-            className='text-muted-foreground hover:text-foreground flex size-8 items-center justify-center transition-colors'
-          >
-            <ChevronDownIcon
-              className={cn('size-4 transition-transform', expanded && 'rotate-180')}
-              aria-hidden='true'
-            />
-            <span className='sr-only'>
-              {expanded ? 'Hide' : 'Show'} more stats for {line.name}
-            </span>
-          </button>
-        </td>
-      </tr>
-      {expanded ? (
-        <tr
-          id={detailId}
-          className='border-border bg-muted/20 border-t md:hidden'
-        >
-          <td
-            colSpan={columnCount}
-            className='px-3 py-2.5'
-          >
-            <dl className='text-muted-foreground grid grid-cols-4 gap-x-2 gap-y-2 text-xs'>
-              {[...SPLIT_COLUMNS, ...SECONDARY_COLUMNS].map(column => (
-                <DetailStat
-                  key={column.label}
-                  label={column.label}
-                  value={column.value(line)}
-                />
-              ))}
-            </dl>
-          </td>
-        </tr>
-      ) : null}
-    </>
-  )
-}
+  if (!line.href) return name
 
-function StatHeader({label, className}: {label: string; className?: string}) {
   return (
-    <th
-      scope='col'
-      className={cn('px-2 py-2 text-center font-medium whitespace-nowrap md:px-3', className)}
+    <Link
+      href={line.href}
+      className='hover:text-foreground focus-visible:ring-ring/50 flex min-w-0 rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-3'
     >
-      {label}
-    </th>
+      {name}
+    </Link>
   )
 }
 
-function StatCell({value, className}: {value: string | number; className?: string}) {
-  return <td className={cn('px-2 py-2.5 text-center whitespace-nowrap tabular-nums md:px-3', className)}>{value}</td>
+// Box scores report a minute count ("36") or a clock ("12:30"). Compare both as minutes.
+function minutesSortValue(value: string | null): number | null {
+  if (!value) return null
+  const trimmed = value.trim()
+  if (!trimmed || trimmed === '—' || trimmed === '-') return null
+  const [minutesText, secondsText] = trimmed.split(':')
+  const minutes = Number(minutesText)
+  if (!Number.isFinite(minutes)) return null
+  if (secondsText == null) return minutes
+  const seconds = Number(secondsText)
+  if (!Number.isFinite(seconds)) return null
+  return minutes + seconds / 60
 }
 
-function DetailStat({label, value}: {label: string; value: string | number}) {
-  return (
-    <div className='text-center'>
-      <dt className='text-[10px] font-medium tracking-wide uppercase'>{label}</dt>
-      <dd className='text-card-foreground mt-0.5 font-medium whitespace-nowrap tabular-nums'>{value}</dd>
-    </div>
-  )
+// "9-18" sorts by shooting percentage. Zero attempts stay at the bottom.
+function shotSplitSortValue(value: string | null): number | null {
+  if (!value) return null
+  const match = /^(\d+)\s*-\s*(\d+)$/.exec(value.trim())
+  if (!match) return null
+  const attempts = Number(match[2])
+  if (attempts <= 0) return null
+  return Number(match[1]) / attempts
 }

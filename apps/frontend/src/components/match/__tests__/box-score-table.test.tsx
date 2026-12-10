@@ -1,5 +1,5 @@
 import {type BoxScoreLine, BoxScoreTable} from '@/components/match/box-score-table'
-import {render, screen, within} from '@testing-library/react'
+import {render, screen} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {describe, expect, it} from 'vitest'
 
@@ -71,7 +71,22 @@ describe('BoxScoreTable', () => {
     expect(screen.queryByText('Bench')).not.toBeInTheDocument()
   })
 
-  it('leaves the columns unsortable', () => {
+  it('shows the full stat line without a per-player toggle', () => {
+    render(
+      <BoxScoreTable
+        lines={LINES}
+        emptyMessage='No box score yet.'
+      />
+    )
+
+    expect(screen.getByText('9-18')).toBeInTheDocument()
+    expect(screen.getByText('2-6')).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', {name: /FG/})).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', {name: /PF/})).toBeInTheDocument()
+    expect(screen.queryByRole('button', {name: /more stats/i})).not.toBeInTheDocument()
+  })
+
+  it('sorts by points and restores starters and bench on the third tap', async () => {
     render(
       <BoxScoreTable
         lines={LINES}
@@ -80,32 +95,60 @@ describe('BoxScoreTable', () => {
       />
     )
 
-    for (const header of screen.getAllByRole('columnheader')) {
-      expect(within(header).queryByRole('button')).not.toBeInTheDocument()
-    }
+    await userEvent.click(screen.getByRole('button', {name: 'Sort by PTS, descending'}))
+
+    expect(playerOrder()).toEqual(['LeBron James', 'Anthony Davis', 'Austin Reaves'])
+    expect(screen.queryByText('Starters')).not.toBeInTheDocument()
+    expect(screen.queryByText('Bench')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', {name: 'Sort by PTS, ascending'}))
+    await userEvent.click(screen.getByRole('button', {name: 'Restore lineup order'}))
+
+    expect(playerOrder()).toEqual(['Anthony Davis', 'LeBron James', 'Austin Reaves'])
+    expect(screen.getByText('Starters')).toBeInTheDocument()
+    expect(screen.getByText('Bench')).toBeInTheDocument()
   })
 
-  it('expands a row to reveal the stats hidden on small screens', async () => {
+  it('sorts shot lines by percentage and leaves zero attempts last', async () => {
     render(
       <BoxScoreTable
-        lines={LINES}
+        lines={[
+          makeLine({id: 'a', name: 'High Percentage', fieldGoals: '1-2'}),
+          makeLine({id: 'b', name: 'Low Percentage', fieldGoals: '1-10'}),
+          makeLine({id: 'c', name: 'No Attempts', fieldGoals: '0-0'})
+        ]}
         emptyMessage='No box score yet.'
       />
     )
 
-    const toggle = screen.getByRole('button', {name: /more stats for LeBron James/i})
-    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(screen.getByRole('button', {name: 'Sort by FG, descending'}))
 
-    await userEvent.click(toggle)
+    expect(playerOrder()).toEqual(['High Percentage', 'Low Percentage', 'No Attempts'])
 
-    expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    const detail = document.getElementById('box-score-detail-2')
-    expect(detail).not.toBeNull()
-    expect(within(detail as HTMLElement).getByText('9-18')).toBeInTheDocument()
-    expect(within(detail as HTMLElement).getByText('2-6')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', {name: 'Sort by FG, ascending'}))
 
-    await userEvent.click(toggle)
-    expect(document.getElementById('box-score-detail-2')).toBeNull()
+    expect(playerOrder()).toEqual(['Low Percentage', 'High Percentage', 'No Attempts'])
+  })
+
+  it('sorts minutes from a clock or a count and leaves a non-numeric value last', async () => {
+    render(
+      <BoxScoreTable
+        lines={[
+          makeLine({id: 'a', name: 'Long', minutes: '36'}),
+          makeLine({id: 'b', name: 'Short Clock', minutes: '12:30'}),
+          makeLine({id: 'c', name: 'Did Not Play', minutes: 'DNP'})
+        ]}
+        emptyMessage='No box score yet.'
+      />
+    )
+
+    await userEvent.click(screen.getByRole('button', {name: 'Sort by MIN, descending'}))
+
+    expect(playerOrder()).toEqual(['Long', 'Short Clock', 'Did Not Play'])
+
+    await userEvent.click(screen.getByRole('button', {name: 'Sort by MIN, ascending'}))
+
+    expect(playerOrder()).toEqual(['Short Clock', 'Long', 'Did Not Play'])
   })
 
   it('hides the minutes column when minutes are unavailable', () => {
